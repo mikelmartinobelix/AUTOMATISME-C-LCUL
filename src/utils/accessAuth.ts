@@ -117,3 +117,15 @@ export async function verifyClassroomPassword(candidate: string): Promise<boolea
   const digest = await computeSha256Hex(candidate);
   return constantTimeEqual(digest, EXPECTED_HASH);
 }
+
+const STUDENT_CODE_REGEX = /^[ABC](?:[0-5][0-9]|60)$/;
+
+export function normalizeStudentCode(raw: string): string {
+  return raw.toUpperCase().replace(/\s+/g, '').slice(0, 3);
+}
+
+export function isValidStudentCode(raw: string): boolean {
+  const cleaned = raw.toUpperCase().replace(/\s+/g, '');
+  return STUDENT_CODE_REGEX.test(cleaned);
+}
+

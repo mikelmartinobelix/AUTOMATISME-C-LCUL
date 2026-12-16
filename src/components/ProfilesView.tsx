@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { Check, Plus, Trash2, UserCheck } from 'lucide-react';
 import { getSpeedTier } from '../data/progression';
 import { ClassGroup, EsoCourse, StudentProfile } from '../types/math';
+import { isValidStudentCode, normalizeStudentCode } from '../utils/accessAuth';
 import { EmblemAvatar } from './EmblemAvatar';
 
 interface ProfilesViewProps {
@@ -22,16 +23,26 @@ export function ProfilesView({
   onCreateProfile,
   onDeleteProfile,
 }: ProfilesViewProps) {
+  const [identityMode, setIdentityMode] = useState<'name' | 'code'>('name');
   const [newName, setNewName] = useState('');
+  const [newCode, setNewCode] = useState('');
   const [newCourse, setNewCourse] = useState<EsoCourse>("1r d'ESO");
   const [newGroup, setNewGroup] = useState<ClassGroup>('A');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  const canSubmit =
+    identityMode === 'code' ? isValidStudentCode(newCode) : newName.trim().length >= 2;
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!newName.trim()) return;
-    onCreateProfile(newName.trim(), newCourse, newGroup);
-    setNewName('');
+    if (!canSubmit) return;
+    if (identityMode === 'code') {
+      onCreateProfile(normalizeStudentCode(newCode), newCourse, newGroup);
+      setNewCode('');
+    } else {
+      onCreateProfile(newName.trim(), newCourse, newGroup);
+      setNewName('');
+    }
   };
 
   return (
@@ -135,20 +146,69 @@ export function ProfilesView({
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="student-name" className="block text-xs font-semibold text-slate-700 mb-1.5">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setIdentityMode('name')}
+              className={`py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                identityMode === 'name'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
               Nom i Cognoms
-            </label>
-            <input
-              id="student-name"
-              type="text"
-              maxLength={60}
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="Ex: Marta Soler Puig"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-sky-500"
-            />
+            </button>
+            <button
+              type="button"
+              onClick={() => setIdentityMode('code')}
+              className={`py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                identityMode === 'code'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Codi (A00–C60)
+            </button>
           </div>
+
+          {identityMode === 'name' ? (
+            <div>
+              <label htmlFor="student-name" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Nom i Cognoms
+              </label>
+              <input
+                id="student-name"
+                type="text"
+                maxLength={60}
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="Ex: Marta Soler Puig"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-sky-500"
+              />
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="student-code" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Codi d’alumne (A00–C60)
+              </label>
+              <input
+                id="student-code"
+                type="text"
+                maxLength={3}
+                value={newCode}
+                onChange={(e) => {
+                  const normalized = normalizeStudentCode(e.target.value);
+                  setNewCode(normalized);
+                  const first = normalized[0];
+                  if (first === 'A' || first === 'B' || first === 'C') {
+                    setNewGroup(first);
+                  }
+                }}
+                placeholder="Ex: A05"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono font-semibold uppercase tracking-widest text-slate-900 placeholder:text-slate-400 placeholder:tracking-normal placeholder:font-sans placeholder:font-normal focus:outline-none focus:border-sky-500"
+              />
+            </div>
+          )}
 
           <div>
             <span className="block text-xs font-semibold text-slate-700 mb-1.5">Curs</span>
@@ -177,7 +237,12 @@ export function ProfilesView({
                 <button
                   key={item}
                   type="button"
-                  onClick={() => setNewGroup(item)}
+                  onClick={() => {
+                    setNewGroup(item);
+                    if (identityMode === 'code' && newCode.length > 0) {
+                      setNewCode(item + newCode.slice(1));
+                    }
+                  }}
                   className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
                     newGroup === item
                       ? 'bg-sky-50 border-sky-400 text-sky-900'
@@ -192,7 +257,7 @@ export function ProfilesView({
 
           <button
             type="submit"
-            disabled={!newName.trim()}
+            disabled={!canSubmit}
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 text-white text-sm font-semibold hover:bg-sky-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" />
